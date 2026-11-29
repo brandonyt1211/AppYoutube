@@ -1,7 +1,11 @@
 """YT Descargador - app local para descargar videos de YouTube en MP4 o MP3."""
+import hmac
+import io
 import json
 import os
+import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -10,11 +14,12 @@ import uuid
 import webbrowser
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, abort, jsonify, render_template, request, send_file
+from werkzeug.serving import make_server
 import yt_dlp
 
 APP_NAME = "YT Descargador"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 FROZEN = getattr(sys, "frozen", False)          # True dentro del .exe de PyInstaller
 BASE_DIR = Path(__file__).resolve().parent
 RES_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))  # recursos empaquetados (templates, bin)
@@ -26,9 +31,12 @@ else:
     DATA_DIR = BASE_DIR / "data"
 CONFIG_FILE = DATA_DIR / "config.json"
 HISTORY_FILE = DATA_DIR / "history.json"
-PORT = 5123
+PORT = 5123          # solo este PC (127.0.0.1)
+LAN_PORT = 5124      # acceso desde otros dispositivos de la red, si se activa
 
 DEFAULT_CONFIG = {
+    "lan_access": False,         # permitir abrir la app desde el celular / la red local
+    "lan_token": "",             # código secreto que va en el QR
     "download_dir": str(Path.home() / "Downloads" / "YT Descargador"),
     "default_type": "mp4",       # mp4 | mp3
     "default_video": "best",     # best | 2160 | 1440 | 1080 | 720 | 480 | 360
@@ -42,6 +50,81 @@ app = Flask(__name__, template_folder=str(RES_DIR / "templates"))
 app.config["TEMPLATES_AUTO_RELOAD"] = not FROZEN
 jobs = {}            # id -> estado de la descarga
 lock = threading.Lock()
+
+# ---------------------------------------------------------------- acceso desde la red
+LOOPBACK = {"127.0.0.1", "::1"}
+# Rutas que actúan sobre el PC (abrir archivos/carpetas, cambiar ajustes): solo desde el propio PC.
+PC_ONLY = {"choose_folder", "open_item", "reveal_item", "open_folder", "lan_get", "lan_set",
+           "lan_regenerate", "lan_qr"}
+
+
+def is_remote():
+    return request.remote_addr not in LOOPBACK
+
+
+@app.before_request
+def guard_remote():
+    if not is_remote():
+        return None
+    cfg = get_config()
+    token = cfg.get("lan_token") or ""
+    given = request.args.get("k") or request.cookies.get("lan_k") or ""
+    if not (cfg.get("lan_access") and token and hmac.compare_digest(given, token)):
+        return Response(
+            "<meta name=viewport content='width=device-width'><body style='font:16px system-ui;padding:24px;"
+            "background:#0b0b12;color:#eee'><h2>Acceso no autorizado</h2><p>Escanea el código QR que aparece "
+            "en YT Descargador, en tu PC: <b>Ajustes → Usar desde el celular</b>.</p></body>",
+            status=403, mimetype="text/html")
+    if request.endpoint in PC_ONLY:
+        abort(403)
+    return None
+
+
+@app.after_request
+def remember_token(resp):
+    # Si entró con ?k=... desde el QR, se guarda en una cookie para no tener que repetirlo.
+    if is_remote() and request.args.get("k"):
+        resp.set_cookie("lan_k", request.args["k"], max_age=365 * 86400, httponly=True, samesite="Lax")
+    return resp
+
+
+def lan_ip():
+    """IP de este PC en la red local (la que usaría para salir a internet)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+lan = {"server": None, "error": None}
+
+
+def lan_url():
+    return f"http://{lan_ip()}:{LAN_PORT}/?k={get_config()['lan_token']}"
+
+
+def lan_start():
+    if lan["server"]:
+        return
+    try:
+        srv = make_server("0.0.0.0", LAN_PORT, app, threaded=True)
+    except OSError as e:
+        lan["error"] = f"No se pudo abrir el puerto {LAN_PORT}: {e.strerror or e}"
+        return
+    lan.update(server=srv, error=None)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
+def lan_stop():
+    srv = lan["server"]
+    if srv:
+        lan["server"] = None
+        srv.shutdown()
+        srv.server_close()
 
 
 # ---------------------------------------------------------------- persistencia
@@ -149,8 +232,10 @@ def index():
 def config():
     if request.method == "POST":
         cfg = get_config()
+        blocked = {"download_dir"} if is_remote() else set()   # la carpeta del PC solo se cambia en el PC
         for k, v in (request.json or {}).items():
-            if k in DEFAULT_CONFIG and type(v) is type(DEFAULT_CONFIG[k]):
+            if (k in DEFAULT_CONFIG and not k.startswith("lan_") and k not in blocked
+                    and type(v) is type(DEFAULT_CONFIG[k])):
                 cfg[k] = v
         save_json(CONFIG_FILE, cfg)
     return jsonify(get_config())
@@ -385,8 +470,11 @@ def clear_jobs():
 @app.get("/api/history")
 def history():
     hist = get_history()
+    remote = is_remote()
     for h in hist:
         h["exists"] = bool(h.get("file")) and os.path.exists(h["file"])
+        if remote:
+            h.pop("file", None)  # no mostrar rutas del PC a otros dispositivos
     return jsonify(hist)
 
 
@@ -430,6 +518,67 @@ def open_folder():
 @app.get("/api/version")
 def version():
     return jsonify(app=APP_NAME, version=VERSION, yt_dlp=yt_dlp.version.__version__)
+
+
+@app.get("/api/whoami")
+def whoami():
+    return jsonify(remote=is_remote())
+
+
+@app.get("/api/file/<item_id>")
+def get_file(item_id):
+    """Entrega el archivo descargado al navegador (para guardarlo en el celular u otro equipo)."""
+    f = find_file(item_id)
+    if not f or not os.path.isfile(f):
+        abort(404)
+    return send_file(f, as_attachment=True, download_name=Path(f).name, conditional=True)
+
+
+def lan_state():
+    cfg = get_config()
+    on = bool(cfg["lan_access"] and lan["server"])
+    return {"enabled": cfg["lan_access"], "running": on, "error": lan["error"],
+            "url": lan_url() if on else None, "ip": lan_ip(), "port": LAN_PORT}
+
+
+@app.get("/api/lan")
+def lan_get():
+    return jsonify(lan_state())
+
+
+@app.post("/api/lan")
+def lan_set():
+    enabled = bool((request.json or {}).get("enabled"))
+    cfg = get_config()
+    cfg["lan_access"] = enabled
+    if enabled and not cfg["lan_token"]:
+        cfg["lan_token"] = secrets.token_urlsafe(9)
+    save_json(CONFIG_FILE, cfg)
+    if enabled:
+        lan_start()
+    else:
+        lan_stop()
+        lan["error"] = None
+    return jsonify(lan_state())
+
+
+@app.post("/api/lan/regenerate")
+def lan_regenerate():
+    """Nuevo código: los dispositivos que ya entraron tendrán que volver a escanear el QR."""
+    cfg = get_config()
+    cfg["lan_token"] = secrets.token_urlsafe(9)
+    save_json(CONFIG_FILE, cfg)
+    return jsonify(lan_state())
+
+
+@app.get("/api/lan/qr.svg")
+def lan_qr():
+    import segno
+    if not lan["server"]:
+        abort(404)
+    buf = io.BytesIO()
+    segno.make(lan_url(), error="m").save(buf, kind="svg", scale=8, border=2, dark="#16161f", light="#ffffff")
+    return Response(buf.getvalue(), mimetype="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
 # ---------------------------------------------------------------- arranque
@@ -513,12 +662,13 @@ def main():
             webbrowser.open(URL)
         return
 
-    from werkzeug.serving import make_server
     try:
         server = make_server("127.0.0.1", PORT, app, threaded=True)
     except OSError:
         message_box(f"No se pudo iniciar: el puerto {PORT} está ocupado por otro programa.")
         sys.exit(1)
+    if get_config()["lan_access"]:
+        lan_start()
 
     if open_browser:
         threading.Timer(0.8, lambda: webbrowser.open(URL)).start()

@@ -90,6 +90,8 @@ h2.title span { background: var(--grad); -webkit-background-clip: text; backgrou
 .search .ico { width: 22px; height: 22px; margin-left: 10px; color: var(--faint); align-self: center; flex-shrink: 0; }
 .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 16px; padding: 12px 4px; }
 .search input::placeholder { color: var(--faint); }
+a.btn, a.mini { text-decoration: none; color: inherit; }
+a.btn-primary { color: #fff; }
 .btn { border: 0; border-radius: 15px; padding: 12px 20px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; position: relative; overflow: hidden; transition: transform .15s, filter .2s, opacity .2s, background .2s; white-space: nowrap; }
 .btn:active { transform: scale(.96); }
 .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
@@ -246,6 +248,26 @@ select { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border
 @keyframes toastOut { to { opacity: 0; transform: translateX(60px); } }
 .confetti { position: fixed; width: 9px; height: 14px; z-index: 60; pointer-events: none; border-radius: 2px; }
 
+/* ---------- acceso desde el celular ---------- */
+body.remote .pc-only, body:not(.remote) .remote-only { display: none !important; }
+.remote-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin: -12px 0 18px; border-radius: 14px; font-size: 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); color: color-mix(in srgb, var(--ok) 75%, var(--text)); animation: drop .6s both; }
+.remote-banner svg { width: 18px; height: 18px; flex-shrink: 0; }
+.lan-box { display: grid; grid-template-columns: 200px 1fr; gap: 22px; align-items: center; padding: 18px; border-radius: 18px; background: var(--surface-2); margin: 4px 0 8px; animation: rise .5s cubic-bezier(.2,.8,.2,1); }
+.qr-wrap { background: #fff; border-radius: 16px; padding: 10px; aspect-ratio: 1; display: grid; place-items: center; box-shadow: 0 14px 40px -16px rgba(0,0,0,.5); position: relative; overflow: hidden; }
+.qr-wrap img { width: 100%; height: 100%; image-rendering: pixelated; animation: qrIn .7s cubic-bezier(.3,1.4,.5,1); }
+.qr-wrap::after { content: ""; position: absolute; left: 0; right: 0; height: 30%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 22%, transparent), transparent); animation: scan 2.6s ease-in-out infinite; pointer-events: none; }
+@keyframes scan { 0% { top: -30%; } 100% { top: 100%; } }
+@keyframes qrIn { from { opacity: 0; transform: scale(.6) rotate(-8deg); } }
+.lan-info b { display: block; font-size: 16px; margin-bottom: 6px; }
+.lan-info ol { margin: 0 0 12px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+.lan-info ol b { display: inline; font-size: inherit; color: var(--text); }
+.lan-info small { display: block; color: var(--faint); font-size: 12px; margin-top: 10px; }
+.lan-url { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.lan-url code { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 11px; background: var(--bg-2); border: 1px solid var(--border); font: 600 12.5px/1.4 ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lanSection.flash { animation: flash 1s; border-radius: 14px; }
+@media (max-width: 640px) { .lan-box { grid-template-columns: 1fr; } .qr-wrap { max-width: 220px; margin: 0 auto; } }
+
 footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: 13px; }
 
 @media (max-width: 640px) {
@@ -295,6 +317,9 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: 1
     <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol>
     <symbol id="i-hd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9v6M7 12h3M10 9v6M14 9v6h1.5a3 3 0 0 0 0-6z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
   </defs>
 </svg>
@@ -305,8 +330,12 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: 1
       <div class="logo"><svg><use href="#i-down" color="#fff"/></svg></div>
       <div>YT Descargador<small>MP4 · MP3 · hasta 4K</small></div>
     </div>
-    <button class="icon-btn" id="themeBtn" title="Cambiar tema"><svg><use id="themeIco" href="#i-moon"/></svg></button>
+    <div style="display:flex;gap:8px">
+      <button class="icon-btn pc-only" id="lanBtn" title="Usar desde el celular"><svg><use href="#i-phone"/></svg></button>
+      <button class="icon-btn" id="themeBtn" title="Cambiar tema"><svg><use id="themeIco" href="#i-moon"/></svg></button>
+    </div>
   </header>
+  <div class="remote-banner remote-only"><svg><use href="#i-phone"/></svg>Conectado a la app de tu PC · los archivos se guardan en este dispositivo</div>
 
   <nav class="tabs" id="tabs">
     <div class="tab-ind" id="tabInd"></div>
@@ -355,7 +384,8 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: 1
       </div>
       <div class="opts" id="opts"></div>
       <div class="dl-row"><button class="btn btn-primary" id="dlBtn"><svg><use href="#i-down"/></svg><span id="dlTxt">Descargar</span></button></div>
-      <div class="dest"><svg><use href="#i-folder"/></svg>Se guardará en <b class="destPath"></b><a data-go="settings">Cambiar</a></div>
+      <div class="dest pc-only"><svg><use href="#i-folder"/></svg>Se guardará en <b class="destPath"></b><a data-go="settings">Cambiar</a></div>
+      <div class="dest remote-only"><svg><use href="#i-phone"/></svg>Al terminar se guardará en <b>este dispositivo</b></div>
     </div>
   </section>
 
@@ -387,8 +417,31 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: 1
   <!-- ================= AJUSTES ================= -->
   <section class="panel" id="p-settings">
     <div class="card">
-      <div class="section-label">Carpeta de descargas</div>
-      <div class="setting" style="display:block">
+      <div class="pc-only">
+      <div class="section-label">Usar desde el celular</div>
+      <div class="setting" id="lanSection">
+        <div class="l"><b>Acceso desde otros dispositivos</b><span>Abre la app desde tu celular, tablet u otra computadora conectada a tu mismo Wi-Fi. Lo que descargues ahí se guarda en ese dispositivo.</span></div>
+        <label class="switch"><input type="checkbox" id="sLan"><span></span></label>
+      </div>
+      <div class="lan-box hidden" id="lanBox">
+        <div class="qr-wrap"><img id="lanQr" alt="Código QR para abrir la app desde el celular"></div>
+        <div class="lan-info">
+          <b>Escanea con la cámara del celular</b>
+          <ol>
+            <li>Conecta el celular al mismo Wi-Fi que este PC.</li>
+            <li>Abre la cámara y apunta al código.</li>
+            <li>Si Windows pregunta por el firewall, pulsa <b>Permitir</b> en «Redes privadas».</li>
+          </ol>
+          <div class="lan-url"><code id="lanUrl"></code><button class="mini" id="lanCopy" title="Copiar enlace"><svg><use href="#i-copy"/></svg></button></div>
+          <button class="btn btn-soft btn-sm" id="lanRegen"><svg><use href="#i-redo"/></svg>Cambiar código</button>
+          <small>El enlace lleva un código secreto: solo quien lo tenga puede entrar. «Cambiar código» desconecta a los dispositivos que ya entraron.</small>
+        </div>
+      </div>
+      <div id="lanErr" class="err hidden"></div>
+      </div>
+
+      <div class="section-label pc-only">Carpeta de descargas</div>
+      <div class="setting pc-only" style="display:block">
         <div class="l"><b>¿Dónde se guardan tus archivos?</b><span>Elige cualquier carpeta de tu PC; se recuerda para la próxima vez.</span></div>
         <div class="folder-box" id="folderBox"><svg><use href="#i-folder"/></svg><code class="destPath"></code>
           <button class="btn btn-soft btn-sm" id="openFolder">Abrir</button>
@@ -570,8 +623,8 @@ $$("#seg button").forEach(b => b.onclick = () => setKind(b.dataset.v));
 $("#dlBtn").onclick = async e => {
   const r = e.currentTarget.getBoundingClientRect();
   try {
-    await api("/download", { method: "POST", body: JSON.stringify({ url: info.url, type: kind, quality, label: qualityLabel, title: info.title, thumbnail: info.thumbnail }) });
-    flyToQueue(r); pollJobs();
+    const { id } = await api("/download", { method: "POST", body: JSON.stringify({ url: info.url, type: kind, quality, label: qualityLabel, title: info.title, thumbnail: info.thumbnail }) });
+    myJobs.add(id); flyToQueue(r); pollJobs();
     toast(`«${info.title.slice(0, 40)}${info.title.length > 40 ? "…" : ""}» añadido a la cola`, "ok", { label: "Ver cola", fn: () => go("queue") });
   } catch (err) { toast(err.message, "bad"); }
 };
@@ -599,7 +652,10 @@ async function pollJobs() {
   for (const j of list) {
     if (known[j.id] && known[j.id] !== j.status) {
       if (j.status === "done") {
-        toast(`Listo: ${j.name}`, "ok", { label: "Abrir", fn: () => api(`/open/${j.id}`, { method: "POST" }) });
+        if (remote) {
+          toast(`Listo: ${j.name}`, "ok", { label: "Guardar", fn: () => saveToDevice(j.id) });
+          if (myJobs.has(j.id)) saveToDevice(j.id);   // en el celular se guarda solo al terminar
+        } else toast(`Listo: ${j.name}`, "ok", { label: "Abrir", fn: () => api(`/open/${j.id}`, { method: "POST" }) });
         const el = document.querySelector(`[data-job="${j.id}"]`), r = el?.getBoundingClientRect();
         confetti(r ? r.left + r.width / 2 : undefined, r ? r.top + 30 : undefined);
         if (cfg.notify && "Notification" in window && Notification.permission === "granted" && document.hidden)
@@ -645,7 +701,8 @@ function renderJobs(list) {
     if (acts.dataset.s !== key) {
       acts.dataset.s = key;
       acts.innerHTML = j.status === "done"
-        ? `<button class="btn btn-primary btn-sm" data-act="open">${icon("play")}Reproducir</button><button class="btn btn-soft btn-sm" data-act="reveal">${icon("folder")}Mostrar en carpeta</button>`
+        ? (remote ? `<a class="btn btn-primary btn-sm" href="/api/file/${j.id}" download>${icon("save")}Guardar en este dispositivo</a>`
+          : `<button class="btn btn-primary btn-sm" data-act="open">${icon("play")}Reproducir</button><button class="btn btn-soft btn-sm" data-act="reveal">${icon("folder")}Mostrar en carpeta</button>`)
         : fin ? `<button class="btn btn-soft btn-sm" data-act="retry">${icon("redo")}Reintentar</button>`
         : `<button class="btn btn-soft btn-sm btn-danger" data-act="cancel">${icon("x")}Cancelar</button>`;
       acts.onclick = async e => {
@@ -653,7 +710,7 @@ function renderJobs(list) {
         if (a === "open") api(`/open/${j.id}`, { method: "POST" });
         if (a === "reveal") api(`/reveal/${j.id}`, { method: "POST" });
         if (a === "cancel") { await api(`/jobs/${j.id}/cancel`, { method: "POST" }); toast("Cancelando…"); }
-        if (a === "retry") { await api("/download", { method: "POST", body: JSON.stringify({ url: j.url, type: j.type, quality: j.quality, label: j.label, title: j.title, thumbnail: j.thumbnail }) }); pollJobs(); }
+        if (a === "retry") { const r = await api("/download", { method: "POST", body: JSON.stringify({ url: j.url, type: j.type, quality: j.quality, label: j.label, title: j.title, thumbnail: j.thumbnail }) }); myJobs.add(r.id); pollJobs(); }
       };
     }
   }
@@ -681,7 +738,8 @@ function renderHistory() {
       <div class="sub"><span class="pill ${h.type}">${h.type.toUpperCase()}</span><span>${esc(h.quality)}</span>${h.size ? `<span>· ${esc(h.size)}</span>` : ""}<span>· ${ago(h.date)}</span>
       ${h.exists ? "" : `<span class="missing">· archivo movido o borrado</span>`}</div></div>
     <div class="acts">
-      ${h.exists ? `<button class="mini" data-a="open" data-id="${h.id}" title="Reproducir">${icon("play")}</button><button class="mini" data-a="reveal" data-id="${h.id}" title="Mostrar en carpeta">${icon("folder")}</button>` : ""}
+      ${!h.exists ? "" : remote ? `<a class="mini" href="/api/file/${h.id}" download title="Guardar en este dispositivo">${icon("save")}</a>`
+        : `<button class="mini" data-a="open" data-id="${h.id}" title="Reproducir">${icon("play")}</button><button class="mini" data-a="reveal" data-id="${h.id}" title="Mostrar en carpeta">${icon("folder")}</button>`}
       <button class="mini" data-a="again" data-id="${h.id}" title="Volver a buscar">${icon("redo")}</button>
       <button class="mini" data-a="del" data-id="${h.id}" title="Quitar del historial">${icon("x")}</button></div></div>`).join("");
 }
@@ -703,9 +761,40 @@ $("#clearHist").onclick = async () => {
   await api("/history", { method: "DELETE" }); history = []; renderHistory(); toast("Historial borrado", "ok");
 };
 
+/* ---------- acceso desde el celular ---------- */
+let remote = false;
+const myJobs = new Set();   // descargas pedidas desde esta página
+function saveToDevice(id) {
+  const a = document.createElement("a"); a.href = `/api/file/${id}`; a.download = ""; document.body.appendChild(a); a.click(); a.remove();
+}
+function renderLan(s) {
+  $("#sLan").checked = s.enabled;
+  $("#lanBox").classList.toggle("hidden", !s.running);
+  if (s.running) { $("#lanQr").src = "/api/lan/qr.svg?t=" + Date.now(); $("#lanUrl").textContent = s.url; }
+  const e = $("#lanErr"); e.classList.toggle("hidden", !s.error); if (s.error) e.textContent = s.error;
+}
+async function loadLan() { renderLan(await api("/lan")); }
+$("#sLan").onchange = async e => {
+  const s = await api("/lan", { method: "POST", body: JSON.stringify({ enabled: e.target.checked }) });
+  renderLan(s);
+  if (s.running) toast("Listo: escanea el código QR con tu celular", "ok");
+  else if (!s.enabled) toast("Acceso desde otros dispositivos desactivado");
+};
+$("#lanRegen").onclick = async () => { renderLan(await api("/lan/regenerate", { method: "POST" })); toast("Código cambiado: vuelve a escanear el QR", "ok"); };
+$("#lanCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("#lanUrl").textContent); toast("Enlace copiado", "ok"); } catch { toast("No se pudo copiar", "bad"); }
+};
+$("#lanBtn").onclick = () => {
+  go("settings");
+  setTimeout(() => { const s = $("#lanSection"); s.scrollIntoView({ behavior: "smooth", block: "center" }); s.classList.remove("flash"); void s.offsetWidth; s.classList.add("flash"); }, 150);
+};
+
 /* ---------- inicio ---------- */
 (async () => {
+  remote = (await api("/whoami").catch(() => ({}))).remote === true;
+  document.body.classList.toggle("remote", remote);
   cfg = await api("/config"); renderCfg();
+  if (!remote) loadLan();
   api("/version").then(v => $("#ver").textContent = `v${v.version} · yt-dlp ${v.yt_dlp} · `).catch(() => {});
   let t = "download"; try { t = localStorage.getItem("tab") || t; } catch {}
   go(t); requestAnimationFrame(moveInd);

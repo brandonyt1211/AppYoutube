@@ -20,6 +20,7 @@ App local, gratuita, de código abierto y sin anuncios.
 - 📂 **Elige la carpeta de descargas** con el selector nativo de tu sistema
 - 🕘 **Historial** con búsqueda, filtros y botones para reproducir o abrir la carpeta
 - ⚙️ **Ajustes**: formato y calidad predeterminados, incrustar miniatura, notificaciones
+- 📱 **Úsala desde el celular**: activa el acceso en Ajustes y escanea el código QR desde cualquier dispositivo en tu Wi-Fi; lo que descargues ahí se guarda en ese dispositivo. Apagado por defecto y protegido con un código secreto
 - 🌗 **Tema claro y oscuro**, animaciones y diseño adaptable a celular
 - 🎯 Prefiere **H.264 + AAC** para que el MP4 se reproduzca en cualquier reproductor
 
@@ -57,7 +58,8 @@ python app.py
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Lee la información del video y descarga los formatos |
 | ffmpeg (vía `imageio-ffmpeg`) | Une video y audio y convierte a MP3 |
 | Deno (vía pip) | Motor JavaScript que YouTube exige para algunos formatos |
-| Flask | Sirve la interfaz web local |
+| Flask | Sirve la interfaz web local (`127.0.0.1:5123`; y `:5124` en la red si activas el acceso desde el celular) |
+| segno | Genera el código QR para abrir la app desde el celular |
 
 Desde el código, los ajustes y el historial se guardan en `data/`.
 
