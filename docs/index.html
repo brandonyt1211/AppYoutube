@@ -227,10 +227,10 @@ footer .container { display: flex; justify-content: space-between; gap: 20px; fl
   <h1>Descarga videos de YouTube <span class="grad">en la calidad que quieras</span></h1>
   <p class="lead">Pega un enlace y elige: MP4 hasta 4K a 60 fps o MP3 hasta 320 kbps. Todo pasa en tu computadora, sin páginas raras ni anuncios.</p>
   <div class="cta">
-    <a class="btn btn-primary" href="https://github.com/brandonyt1211/AppYoutube/archive/refs/heads/main.zip"><svg class="i"><use href="#win"/></svg>Descargar para Windows</a>
+    <a class="btn btn-primary" href="https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-setup.exe"><svg class="i"><use href="#win"/></svg>Descargar para Windows</a>
     <a class="btn btn-ghost" href="https://github.com/brandonyt1211/AppYoutube" target="_blank" rel="noopener"><svg class="i"><use href="#gh"/></svg>Ver en GitHub</a>
   </div>
-  <div class="mini-note">Requiere Python 3.10+ · También funciona en macOS y Linux</div>
+  <div class="mini-note">Windows 10/11 · No necesita Python · <a href="https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-portable.zip" style="text-decoration:underline">Versión portable (ZIP)</a></div>
   <div><div class="typer"><code id="typed"></code><span>Buscar</span></div></div>
 </header>
 
@@ -287,13 +287,13 @@ footer .container { display: flex; justify-content: space-between; gap: 20px; fl
 
 <section id="instalar">
   <div class="container">
-    <div class="sec-head reveal"><span class="tag">Instalar</span><h2>Listo en 3 pasos</h2><p>Sin instaladores complicados. La primera vez se configura sola.</p></div>
+    <div class="sec-head reveal"><span class="tag">Instalar</span><h2>Listo en 3 pasos</h2><p>Un instalador normal de Windows. Todo lo necesario va incluido.</p></div>
     <div class="steps">
-      <div class="step reveal"><h3>Instala Python</h3><p>Descárgalo de <a href="https://www.python.org/downloads/" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">python.org</a> y marca <code>Add python.exe to PATH</code> al instalar.</p></div>
-      <div class="step reveal"><h3>Descarga la app</h3><p>Baja el <a href="https://github.com/brandonyt1211/AppYoutube/archive/refs/heads/main.zip" style="color:var(--accent);font-weight:700">ZIP</a> y descomprímelo en la carpeta que quieras.</p></div>
-      <div class="step reveal"><h3>Abre <code>Iniciar.bat</code></h3><p>Instala lo necesario (yt-dlp, ffmpeg, Deno) y abre la app en tu navegador.</p></div>
+      <div class="step reveal"><h3>Descarga el instalador</h3><p>Baja <a href="https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-setup.exe" style="color:var(--accent);font-weight:700">YT-Descargador-setup.exe</a> (o la <a href="https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-portable.zip" style="color:var(--accent);font-weight:700">versión portable</a>).</p></div>
+      <div class="step reveal"><h3>Elige dónde instalar</h3><p>El asistente te deja escoger la carpeta y crear un acceso directo. No pide permisos de administrador.</p></div>
+      <div class="step reveal"><h3>Abre y descarga</h3><p>La app se abre en tu navegador y queda en la bandeja del sistema, junto al reloj.</p></div>
     </div>
-    <p class="req reveal">¿Mac o Linux? Ejecuta <code style="font-family:ui-monospace,Consolas,monospace">pip install -r requirements.txt &amp;&amp; python app.py</code> · <a href="https://github.com/brandonyt1211/AppYoutube#readme" target="_blank" rel="noopener">Ver guía completa →</a></p>
+    <p class="req reveal">¿Mac, Linux o prefieres el código? Ejecuta <code style="font-family:ui-monospace,Consolas,monospace">pip install -r requirements.txt &amp;&amp; python app.py</code> · <a href="https://github.com/brandonyt1211/AppYoutube#readme" target="_blank" rel="noopener">Ver guía completa →</a></p>
   </div>
 </section>
 
@@ -303,8 +303,9 @@ footer .container { display: flex; justify-content: space-between; gap: 20px; fl
     <div class="faq">
       <details class="reveal"><summary>¿Es gratis?</summary><p>Sí, totalmente gratis y de código abierto bajo licencia MIT.</p></details>
       <details class="reveal"><summary>¿Dónde se guardan los archivos?</summary><p>Por defecto en <code>Descargas/YT Descargador</code>. Puedes cambiar la carpeta en la pestaña Ajustes.</p></details>
-      <details class="reveal"><summary>Un video dejó de descargarse, ¿qué hago?</summary><p>YouTube cambia seguido. <code>Iniciar.bat</code> actualiza yt-dlp en cada arranque, así que cerrar y volver a abrir la app suele arreglarlo.</p></details>
+      <details class="reveal"><summary>Un video dejó de descargarse, ¿qué hago?</summary><p>YouTube cambia seguido. Descarga la última versión desde esta página: cada versión trae yt-dlp actualizado. Si usas el código fuente, <code>Iniciar.bat</code> lo actualiza solo.</p></details>
       <details class="reveal"><summary>¿Por qué un video en 4K pesa tanto?</summary><p>En 2K y 4K YouTube solo ofrece VP9/AV1 a bitrates altos. La app muestra el tamaño estimado antes de descargar para que elijas.</p></details>
+      <details class="reveal"><summary>Windows dice que «protegió tu PC», ¿es seguro?</summary><p>Aparece porque el programa no tiene firma digital de pago. Pulsa <b>Más información → Ejecutar de todas formas</b>. El código es abierto y lo puedes revisar en GitHub.</p></details>
       <details class="reveal"><summary>¿Es legal?</summary><p>Úsala solo con videos propios, de dominio público, con licencia que lo permita o con permiso del autor. Respeta los términos de YouTube y los derechos de autor.</p></details>
     </div>
   </div>
@@ -315,7 +316,7 @@ footer .container { display: flex; justify-content: space-between; gap: 20px; fl
     <div class="final reveal">
       <h2>¿Listo para descargar?</h2>
       <p>Gratis, rápido y sin anuncios. Para siempre.</p>
-      <a class="btn" href="https://github.com/brandonyt1211/AppYoutube/archive/refs/heads/main.zip"><svg class="i"><use href="#down"/></svg>Descargar YT Descargador</a>
+      <a class="btn" href="https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-setup.exe"><svg class="i"><use href="#down"/></svg>Descargar YT Descargador</a>
     </div>
   </div>
 </section>

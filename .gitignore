@@ -3,6 +3,10 @@ __pycache__/
 *.pyc
 bin/
 data/
+build/
+dist/
+release/
+*.spec
 .claude/
 *.part
 *.ytdl

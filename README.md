@@ -6,7 +6,7 @@
 
 App local, gratuita, de código abierto y sin anuncios.
 
-[🌐 Página web](https://brandonyt1211.github.io/AppYoutube/) · [⬇️ Descargar ZIP](https://github.com/brandonyt1211/AppYoutube/archive/refs/heads/main.zip)
+[⬇️ Descargar para Windows](https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-setup.exe) · [📦 Portable](https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-portable.zip) · [🌐 Página web](https://brandonyt1211.github.io/AppYoutube/)
 
 ![Captura de la app](docs/img/app-descargar.jpg)
 
@@ -23,13 +23,21 @@ App local, gratuita, de código abierto y sin anuncios.
 - 🌗 **Tema claro y oscuro**, animaciones y diseño adaptable a celular
 - 🎯 Prefiere **H.264 + AAC** para que el MP4 se reproduzca en cualquier reproductor
 
-## 🚀 Instalación (Windows)
+## 🚀 Instalación (Windows, sin Python)
 
-1. Instala [Python 3.10+](https://www.python.org/downloads/) y marca **"Add python.exe to PATH"**.
-2. Descarga el [ZIP](https://github.com/brandonyt1211/AppYoutube/archive/refs/heads/main.zip) y descomprímelo donde quieras.
-3. Haz doble clic en **`Iniciar.bat`**.
+1. Descarga **[YT-Descargador-setup.exe](https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-setup.exe)**.
+2. Ábrelo, elige la carpeta de instalación y, si quieres, el acceso directo en el escritorio. No pide permisos de administrador.
+3. Abre **YT Descargador**: se abre en tu navegador y queda un ícono en la bandeja del sistema (junto al reloj) para abrirla otra vez o salir.
 
-La primera vez crea un entorno virtual e instala todo lo necesario (yt-dlp, Flask, ffmpeg y Deno). Después abre la app en tu navegador en `http://127.0.0.1:5123`.
+¿Prefieres no instalar nada? Usa la [versión portable](https://github.com/brandonyt1211/AppYoutube/releases/latest/download/YT-Descargador-portable.zip): descomprime y abre `YT Descargador.exe`.
+
+> Windows SmartScreen puede avisar porque el programa no está firmado: pulsa **Más información → Ejecutar de todas formas**.
+
+Los ajustes y el historial se guardan en `%APPDATA%\YT Descargador`.
+
+## 🐍 Desde el código (Windows)
+
+Con [Python 3.10+](https://www.python.org/downloads/) instalado, haz doble clic en **`Iniciar.bat`**: crea un entorno virtual, instala todo y actualiza yt-dlp en cada arranque.
 
 ## 🐧 macOS / Linux
 
@@ -51,7 +59,21 @@ python app.py
 | Deno (vía pip) | Motor JavaScript que YouTube exige para algunos formatos |
 | Flask | Sirve la interfaz web local |
 
-Los ajustes y el historial se guardan en `data/`. `Iniciar.bat` actualiza yt-dlp en cada arranque, porque YouTube cambia seguido.
+Desde el código, los ajustes y el historial se guardan en `data/`.
+
+## 🛠️ Compilar el .exe
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+Genera `dist\YT Descargador\` y `release\YT-Descargador-portable.zip` con PyInstaller, más `release\YT-Descargador-setup.exe` si tienes [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+
+Para publicar una versión nueva (sube el número en `VERSION` de `app.py`):
+
+```powershell
+gh release create v1.2.0 release\YT-Descargador-setup.exe release\YT-Descargador-portable.zip --title "YT Descargador 1.2.0"
+```
 
 ## ⚖️ Aviso legal
 

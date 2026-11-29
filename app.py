@@ -13,9 +13,17 @@ from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 import yt_dlp
 
+APP_NAME = "YT Descargador"
+VERSION = "1.1.0"
+FROZEN = getattr(sys, "frozen", False)          # True dentro del .exe de PyInstaller
 BASE_DIR = Path(__file__).resolve().parent
-BIN_DIR = BASE_DIR / "bin"
-DATA_DIR = BASE_DIR / "data"
+RES_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))  # recursos empaquetados (templates, bin)
+BIN_DIR = RES_DIR / "bin"
+if FROZEN:
+    # La carpeta de instalación puede no tener permisos de escritura: los datos van a %APPDATA%.
+    DATA_DIR = Path(os.environ.get("APPDATA", Path.home())) / APP_NAME
+else:
+    DATA_DIR = BASE_DIR / "data"
 CONFIG_FILE = DATA_DIR / "config.json"
 HISTORY_FILE = DATA_DIR / "history.json"
 PORT = 5123
@@ -30,8 +38,8 @@ DEFAULT_CONFIG = {
     "notify": True,
 }
 
-app = Flask(__name__)
-app.config["TEMPLATES_AUTO_RELOAD"] = True
+app = Flask(__name__, template_folder=str(RES_DIR / "templates"))
+app.config["TEMPLATES_AUTO_RELOAD"] = not FROZEN
 jobs = {}            # id -> estado de la descarga
 lock = threading.Lock()
 
@@ -45,7 +53,7 @@ def load_json(path, default):
 
 
 def save_json(path, data):
-    DATA_DIR.mkdir(exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
@@ -61,9 +69,9 @@ def get_history():
 
 # ---------------------------------------------------------------- ffmpeg / yt-dlp
 def ensure_ffmpeg():
-    """Usa ffmpeg de ./bin, el del sistema, o copia el que trae imageio-ffmpeg."""
+    """Usa ffmpeg de ./bin (o el empaquetado), el del sistema, o copia el de imageio-ffmpeg."""
     exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
-    if (BIN_DIR / exe).exists():
+    if (BIN_DIR / exe).exists() or FROZEN:
         return str(BIN_DIR)
     if shutil.which("ffmpeg"):
         return None
@@ -74,8 +82,8 @@ def ensure_ffmpeg():
 
 
 FFMPEG_LOCATION = ensure_ffmpeg()
-# Deno instalado por pip vive junto a python.exe del entorno virtual; lo hacemos visible.
-os.environ["PATH"] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
+# Deno: en el .exe va en bin/; instalado por pip vive junto a python.exe del entorno virtual.
+os.environ["PATH"] = os.pathsep.join([str(BIN_DIR), os.path.dirname(sys.executable), os.environ.get("PATH", "")])
 
 
 def base_opts():
@@ -150,19 +158,23 @@ def config():
 
 @app.post("/api/choose-folder")
 def choose_folder():
-    """Abre el diálogo nativo de selección de carpeta (en un proceso aparte para no bloquear Flask)."""
+    """Abre el diálogo nativo de selección de carpeta en un proceso aparte (no bloquea Flask).
+
+    El proceso hijo es este mismo programa con --choose-folder; escribe la ruta en un archivo
+    temporal porque el .exe sin consola no tiene stdout.
+    """
+    import tempfile
     current = get_config()["download_dir"]
-    script = (
-        "import sys, tkinter as tk; from tkinter import filedialog;"
-        "r = tk.Tk(); r.withdraw(); r.attributes('-topmost', True);"
-        "p = filedialog.askdirectory(initialdir=sys.argv[1], title='Elige la carpeta de descargas');"
-        "print(p or '', end='')"
-    )
+    fd, result_file = tempfile.mkstemp(suffix=".txt")
+    os.close(fd)
+    cmd = [sys.executable] + ([] if FROZEN else [str(Path(__file__).resolve())])
     try:
-        out = subprocess.run([sys.executable, "-c", script, current], capture_output=True,
-                             text=True, encoding="utf-8", timeout=600).stdout.strip()
-    except subprocess.TimeoutExpired:
+        subprocess.run(cmd + ["--choose-folder", current, result_file], timeout=600)
+        out = Path(result_file).read_text(encoding="utf-8").strip()
+    except (subprocess.TimeoutExpired, OSError):
         out = ""
+    finally:
+        Path(result_file).unlink(missing_ok=True)
     if not out:
         return jsonify(cancelled=True, **get_config())
     cfg = get_config()
@@ -415,8 +427,116 @@ def open_folder():
     return jsonify(ok=open_path(d))
 
 
+@app.get("/api/version")
+def version():
+    return jsonify(app=APP_NAME, version=VERSION, yt_dlp=yt_dlp.version.__version__)
+
+
+# ---------------------------------------------------------------- arranque
+URL = f"http://127.0.0.1:{PORT}"
+
+
+def pick_folder_cli(initial, out_file):
+    """Modo --choose-folder: muestra el diálogo de carpeta y escribe la elección en out_file."""
+    import tkinter as tk
+    from tkinter import filedialog
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    path = filedialog.askdirectory(initialdir=initial, title="Elige la carpeta de descargas")
+    Path(out_file).write_text(path or "", encoding="utf-8")
+
+
+def already_running():
+    import urllib.request
+    try:
+        with urllib.request.urlopen(URL + "/api/version", timeout=1.5) as r:
+            return json.load(r).get("app") == APP_NAME
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def message_box(text):
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, APP_NAME, 0x10)
+    else:
+        print(text)
+
+
+def run_with_tray(server):
+    """Servidor en segundo plano + ícono en la bandeja del sistema para abrir/cerrar la app."""
+    import pystray
+    from icon import make_icon
+
+    def open_app(*_):
+        webbrowser.open(URL)
+
+    def open_downloads(*_):
+        d = get_config()["download_dir"]
+        Path(d).mkdir(parents=True, exist_ok=True)
+        open_path(d)
+
+    def quit_app(icon, _):
+        icon.stop()
+        server.shutdown()
+        os._exit(0)  # corta también las descargas en curso
+
+    tray = pystray.Icon(
+        "yt-descargador", make_icon(64), f"{APP_NAME} {VERSION}",
+        menu=pystray.Menu(
+            pystray.MenuItem("Abrir YT Descargador", open_app, default=True),
+            pystray.MenuItem("Abrir carpeta de descargas", open_downloads),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Salir", quit_app),
+        ),
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    tray.run()
+
+
+def main():
+    if "--choose-folder" in sys.argv:
+        i = sys.argv.index("--choose-folder")
+        pick_folder_cli(sys.argv[i + 1], sys.argv[i + 2])
+        return
+
+    if FROZEN and sys.stdout is None:
+        # El .exe no tiene consola: los mensajes van a un archivo de registro.
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        log = open(DATA_DIR / "app.log", "w", encoding="utf-8", buffering=1)  # noqa: SIM115
+        sys.stdout = sys.stderr = log
+
+    open_browser = "--no-browser" not in sys.argv
+    if already_running():
+        if open_browser:
+            webbrowser.open(URL)
+        return
+
+    from werkzeug.serving import make_server
+    try:
+        server = make_server("127.0.0.1", PORT, app, threaded=True)
+    except OSError:
+        message_box(f"No se pudo iniciar: el puerto {PORT} está ocupado por otro programa.")
+        sys.exit(1)
+
+    if open_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(URL)).start()
+    print(f"{APP_NAME} {VERSION} corriendo en {URL}")
+
+    use_tray = FROZEN or "--tray" in sys.argv
+    if use_tray:
+        try:
+            run_with_tray(server)
+            return
+        except Exception as e:  # noqa: BLE001
+            print("Bandeja no disponible:", e)
+    print("Pulsa Ctrl+C para cerrar.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
 if __name__ == "__main__":
-    if "--no-browser" not in sys.argv:
-        threading.Timer(1.2, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
-    print(f"YT Descargador corriendo en http://127.0.0.1:{PORT}  (Ctrl+C para cerrar)")
-    app.run(host="127.0.0.1", port=PORT, debug=False, threaded=True)
+    main()

@@ -413,7 +413,7 @@ footer { margin-top: 40px; text-align: center; color: var(--faint); font-size: 1
     </div>
   </section>
 
-  <footer>Hecho con yt-dlp + ffmpeg · Úsalo solo con contenido que tengas derecho a descargar.</footer>
+  <footer><span id="ver"></span>Hecho con yt-dlp + ffmpeg · Úsalo solo con contenido que tengas derecho a descargar.</footer>
 </div>
 <div class="toasts" id="toasts"></div>
 
@@ -706,6 +706,7 @@ $("#clearHist").onclick = async () => {
 /* ---------- inicio ---------- */
 (async () => {
   cfg = await api("/config"); renderCfg();
+  api("/version").then(v => $("#ver").textContent = `v${v.version} · yt-dlp ${v.yt_dlp} · `).catch(() => {});
   let t = "download"; try { t = localStorage.getItem("tab") || t; } catch {}
   go(t); requestAnimationFrame(moveInd);
   document.fonts?.ready.then(moveInd);
