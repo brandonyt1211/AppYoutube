@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT Descargador — Descarga videos de YouTube en MP4 y MP3</title>
+<meta name="description" content="App gratuita y de código abierto para descargar videos de YouTube en MP4 (hasta 4K 60fps) o MP3 (hasta 320 kbps). Local, sin anuncios.">
+<meta property="og:title" content="YT Descargador">
+<meta property="og:description" content="Descarga videos de YouTube en MP4 hasta 4K o en MP3 hasta 320 kbps. Gratis, local y sin anuncios.">
+<meta property="og:image" content="img/app-descargar.jpg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23ff3b5c'/><path d='M16 8v12m-5-5 5 5 5-5M10 24h12' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0b12; --bg-2: #13131d; --surface: rgba(255,255,255,.045); --surface-2: rgba(255,255,255,.08);
+  --border: rgba(255,255,255,.09); --text: #f2f2f7; --muted: #9a9ab0; --faint: #6b6b80;
+  --accent: #ff3b5c; --accent-2: #ff7a45; --violet: #8b5cf6; --ok: #22c55e;
+  --grad: linear-gradient(135deg, var(--accent), var(--accent-2));
+  --blob-op: .32; color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f6f5fb; --bg-2: #fff; --surface: rgba(255,255,255,.75); --surface-2: rgba(20,20,40,.05);
+    --border: rgba(20,20,40,.09); --text: #16161f; --muted: #5f5f75; --faint: #9090a5; --blob-op: .2; color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f6f5fb; --bg-2: #fff; --surface: rgba(255,255,255,.75); --surface-2: rgba(20,20,40,.05);
+  --border: rgba(20,20,40,.09); --text: #16161f; --muted: #5f5f75; --faint: #9090a5; --blob-op: .2; color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif; overflow-x: hidden; }
+a { color: inherit; text-decoration: none; }
+svg.i { width: 20px; height: 20px; flex-shrink: 0; }
+
+.bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.blob { position: absolute; border-radius: 50%; filter: blur(100px); opacity: var(--blob-op); }
+.b1 { width: 50vmax; height: 50vmax; background: var(--accent); top: -22vmax; left: -15vmax; animation: f1 24s ease-in-out infinite; }
+.b2 { width: 45vmax; height: 45vmax; background: var(--violet); bottom: -25vmax; right: -15vmax; animation: f2 28s ease-in-out infinite; }
+.b3 { width: 30vmax; height: 30vmax; background: var(--accent-2); top: 40%; left: 50%; animation: f3 32s ease-in-out infinite; opacity: calc(var(--blob-op) * .6); }
+@keyframes f1 { 50% { transform: translate(14vmax, 12vmax) scale(1.1); } }
+@keyframes f2 { 50% { transform: translate(-14vmax, -10vmax) scale(1.15); } }
+@keyframes f3 { 50% { transform: translate(-22vmax, 6vmax) scale(.8); } }
+
+.container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+/* nav */
+.nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(18px); background: color-mix(in srgb, var(--bg) 65%, transparent); border-bottom: 1px solid transparent; transition: border-color .3s; }
+.nav.scrolled { border-color: var(--border); }
+.nav .container { display: flex; align-items: center; justify-content: space-between; height: 70px; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -.02em; }
+.logo { width: 36px; height: 36px; border-radius: 11px; background: var(--grad); display: grid; place-items: center; box-shadow: 0 8px 24px -8px var(--accent); }
+.logo svg { width: 19px; height: 19px; color: #fff; }
+.links { display: flex; gap: 6px; align-items: center; }
+.links a.l { padding: 8px 14px; border-radius: 10px; color: var(--muted); font-weight: 600; font-size: 15px; transition: color .2s, background .2s; }
+.links a.l:hover { color: var(--text); background: var(--surface-2); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 24px; border-radius: 16px; font-weight: 700; border: 0; cursor: pointer; font-size: 16px; transition: transform .2s, filter .2s, background .2s; position: relative; overflow: hidden; }
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--grad); color: #fff; box-shadow: 0 14px 34px -12px var(--accent); }
+.btn-primary::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); transform: translateX(-100%); animation: shine 3.5s infinite; }
+@keyframes shine { 60%, 100% { transform: translateX(100%); } }
+.btn-ghost { background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(10px); }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn-sm { padding: 9px 16px; border-radius: 12px; font-size: 14px; }
+
+/* hero */
+.hero { padding: 80px 0 40px; text-align: center; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 26px; }
+.eyebrow b { padding: 3px 10px; border-radius: 99px; background: var(--grad); color: #fff; font-size: 12px; }
+h1 { font-size: clamp(40px, 7vw, 76px); line-height: 1.03; letter-spacing: -.045em; margin: 0 auto 22px; max-width: 900px; font-weight: 800; }
+.grad { background: linear-gradient(120deg, var(--accent), var(--accent-2), var(--violet), var(--accent)); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gradmove 8s linear infinite; }
+@keyframes gradmove { to { background-position: 300% 0; } }
+.hero p.lead { font-size: clamp(17px, 2vw, 20px); color: var(--muted); max-width: 640px; margin: 0 auto 34px; }
+.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.mini-note { margin-top: 16px; font-size: 13px; color: var(--faint); }
+
+.typer { display: inline-flex; align-items: center; gap: 10px; margin: 44px auto 0; padding: 10px 10px 10px 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(14px); max-width: 100%; font-size: 15px; }
+.typer code { font-family: ui-monospace, Consolas, monospace; color: var(--muted); white-space: nowrap; overflow: hidden; min-width: 0; }
+.typer code::after { content: "▍"; color: var(--accent); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.typer span { padding: 8px 14px; border-radius: 12px; background: var(--grad); color: #fff; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+
+/* showcase */
+.showcase { position: relative; margin: 60px auto 0; max-width: 980px; perspective: 1600px; }
+.window { border-radius: 18px; overflow: hidden; border: 1px solid var(--border); background: var(--bg-2); box-shadow: 0 40px 100px -30px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.03); transform: rotateX(14deg) scale(.94); transform-origin: center top; transition: transform 1s cubic-bezier(.2,.8,.2,1); }
+.window.flat { transform: rotateX(0) scale(1); }
+.window .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.window .bar i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .window .bar i:nth-child(2) { background: #febc2e; } .window .bar i:nth-child(3) { background: #28c840; }
+.window .bar span { margin-left: 12px; font-size: 13px; color: var(--faint); font-family: ui-monospace, Consolas, monospace; }
+.window img { display: block; width: 100%; height: auto; }
+.float-card { position: absolute; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: var(--bg-2); border: 1px solid var(--border); box-shadow: 0 20px 50px -20px rgba(0,0,0,.5); font-weight: 700; font-size: 14px; animation: bob 5s ease-in-out infinite; }
+.float-card .ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: #fff; }
+.float-card small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+.fc1 { left: -40px; top: 30%; } .fc1 .ic { background: var(--grad); }
+.fc2 { right: -40px; top: 58%; animation-delay: -2.5s; } .fc2 .ic { background: var(--ok); }
+@keyframes bob { 50% { transform: translateY(-12px); } }
+
+/* logos strip */
+.strip { display: flex; justify-content: center; gap: 40px; flex-wrap: wrap; margin: 80px 0 0; color: var(--faint); font-weight: 700; font-size: 14px; letter-spacing: .02em; }
+.strip span { display: inline-flex; align-items: center; gap: 8px; }
+.strip svg { color: var(--accent); }
+
+/* sections */
+section { padding: 100px 0; }
+.sec-head { text-align: center; max-width: 640px; margin: 0 auto 56px; }
+.sec-head .tag { display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+.sec-head h2 { font-size: clamp(30px, 4.5vw, 46px); line-height: 1.1; letter-spacing: -.035em; margin: 0 0 14px; }
+.sec-head p { color: var(--muted); font-size: 18px; margin: 0; }
+
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.feature { padding: 28px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(14px); transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .3s; position: relative; overflow: hidden; }
+.feature::before { content: ""; position: absolute; inset: 0; background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--accent) 16%, transparent), transparent 45%); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.feature:hover { transform: translateY(-6px); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.feature:hover::before { opacity: 1; }
+.feature .ic { width: 50px; height: 50px; border-radius: 15px; display: grid; place-items: center; margin-bottom: 18px; background: color-mix(in srgb, var(--c, var(--accent)) 15%, transparent); color: var(--c, var(--accent)); }
+.feature .ic svg { width: 24px; height: 24px; }
+.feature h3 { margin: 0 0 8px; font-size: 19px; letter-spacing: -.01em; }
+.feature p { margin: 0; color: var(--muted); font-size: 15px; }
+.feature.big { grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+.quals { display: flex; flex-wrap: wrap; gap: 8px; }
+.quals span { padding: 8px 14px; border-radius: 12px; background: var(--surface-2); font-weight: 800; font-size: 14px; transition: transform .2s, background .2s; }
+.quals span.hot { background: var(--grad); color: #fff; }
+.quals span:hover { transform: translateY(-3px) rotate(-2deg); }
+
+/* gallery */
+.gallery { display: grid; grid-template-columns: 1.15fr 1fr; gap: 22px; align-items: center; }
+.gallery .window { transform: none; }
+.gallery .txt h3 { font-size: 30px; letter-spacing: -.03em; margin: 0 0 14px; line-height: 1.15; }
+.gallery .txt p { color: var(--muted); }
+.checks { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 12px; }
+.checks li { display: flex; gap: 12px; align-items: flex-start; }
+.checks li svg { color: var(--ok); margin-top: 2px; }
+
+/* steps */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; counter-reset: s; position: relative; }
+.step { padding: 30px 26px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); position: relative; }
+.step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--grad); color: #fff; font-weight: 800; font-size: 18px; margin-bottom: 18px; box-shadow: 0 10px 24px -10px var(--accent); }
+.step h3 { margin: 0 0 8px; font-size: 19px; }
+.step p { margin: 0; color: var(--muted); font-size: 15px; }
+.step code, .faq code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; padding: 2px 7px; border-radius: 7px; background: var(--surface-2); }
+.req { margin-top: 26px; text-align: center; color: var(--muted); font-size: 15px; }
+.req a { color: var(--accent); font-weight: 700; }
+
+/* faq */
+.faq { max-width: 760px; margin: 0 auto; display: grid; gap: 12px; }
+.faq details { border-radius: 18px; background: var(--surface); border: 1px solid var(--border); padding: 0 22px; transition: background .2s; }
+.faq details[open] { background: var(--surface-2); }
+.faq summary { list-style: none; cursor: pointer; padding: 20px 0; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-size: 24px; font-weight: 400; color: var(--accent); transition: transform .3s; }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq details p { margin: 0 0 20px; color: var(--muted); animation: fadein .4s; }
+@keyframes fadein { from { opacity: 0; transform: translateY(-6px); } }
+
+/* final cta */
+.final { text-align: center; padding: 70px 30px; border-radius: 32px; background: var(--grad); color: #fff; position: relative; overflow: hidden; }
+.final::before, .final::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.12); }
+.final::before { width: 380px; height: 380px; top: -180px; right: -100px; animation: bob 7s ease-in-out infinite; }
+.final::after { width: 260px; height: 260px; bottom: -140px; left: -60px; animation: bob 6s ease-in-out infinite reverse; }
+.final h2 { font-size: clamp(30px, 4.5vw, 48px); letter-spacing: -.035em; margin: 0 0 12px; position: relative; }
+.final p { opacity: .9; margin: 0 0 30px; font-size: 18px; position: relative; }
+.final .btn { background: #fff; color: #16161f; position: relative; z-index: 1; }
+
+footer { padding: 50px 0; color: var(--faint); font-size: 14px; }
+footer .container { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: center; }
+
+/* reveal */
+.reveal { opacity: 0; transform: translateY(40px); transition: opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+.hero > * { animation: up .9s cubic-bezier(.2,.8,.2,1) both; }
+.hero > *:nth-child(2) { animation-delay: .08s; } .hero > *:nth-child(3) { animation-delay: .16s; } .hero > *:nth-child(4) { animation-delay: .24s; } .hero > *:nth-child(5) { animation-delay: .32s; } .hero > *:nth-child(6) { animation-delay: .4s; }
+@keyframes up { from { opacity: 0; transform: translateY(30px); } }
+
+@media (max-width: 900px) {
+  .features, .steps { grid-template-columns: 1fr; }
+  .feature.big { grid-column: auto; grid-template-columns: 1fr; }
+  .gallery { grid-template-columns: 1fr; }
+  .float-card { display: none; }
+  .links a.l { display: none; }
+  section { padding: 70px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .reveal { opacity: 1; transform: none; }
+  .window { transform: none; }
+}
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></symbol>
+    <symbol id="gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.4-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></symbol>
+    <symbol id="film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+    <symbol id="music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></symbol>
+    <symbol id="image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+    <symbol id="win" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10 4.5v7H3zM11 4.3 21 3v8.5H11zM3 12.5h7v7l-7-1zM11 12.5h10V21l-10-1.4z"/></symbol>
+  </defs>
+</svg>
+
+<nav class="nav" id="nav">
+  <div class="container">
+    <a href="#" class="brand"><span class="logo"><svg><use href="#down"/></svg></span>YT Descargador</a>
+    <div class="links">
+      <a class="l" href="#funciones">Funciones</a>
+      <a class="l" href="#instalar">Instalar</a>
+      <a class="l" href="#faq">Preguntas</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/brandonyt1211/AppYoutube" target="_blank" rel="noopener"><svg class="i"><use href="#gh"/></svg>GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero container">
+  <div class="eyebrow"><b>Nuevo</b> Gratis · Código abierto · Sin anuncios</div>
+  <h1>Descarga videos de YouTube <span class="grad">en la calidad que quieras</span></h1>
+  <p class="lead">Pega un enlace y elige: MP4 hasta 4K a 60 fps o MP3 hasta 320 kbps. Todo pasa en tu computadora, sin páginas raras ni anuncios.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="https://github.com/brandonyt1211/AppYoutube/archive/refs/heads/main.zip"><svg class="i"><use href="#win"/></svg>Descargar para Windows</a>
+    <a class="btn btn-ghost" href="https://github.com/brandonyt1211/AppYoutube" target="_blank" rel="noopener"><svg class="i"><use href="#gh"/></svg>Ver en GitHub</a>
+  </div>
+  <div class="mini-note">Requiere Python 3.10+ · También funciona en macOS y Linux</div>
+  <div><div class="typer"><code id="typed"></code><span>Buscar</span></div></div>
+</header>
+
+<div class="container">
+  <div class="showcase">
+    <div class="window" id="win1">
+      <div class="bar"><i></i><i></i><i></i><span>127.0.0.1:5123</span></div>
+      <img src="img/app-descargar.jpg" alt="Pantalla de la app mostrando las calidades disponibles de un video" width="800" height="688">
+    </div>
+    <div class="float-card fc1"><div class="ic"><svg class="i"><use href="#film"/></svg></div><div>2160p 60fps<small>≈ 1.3 GB · MP4</small></div></div>
+    <div class="float-card fc2"><div class="ic"><svg class="i"><use href="#check"/></svg></div><div>¡Descarga lista!<small>Guardado en tu carpeta</small></div></div>
+  </div>
+  <div class="strip">
+    <span><svg class="i"><use href="#film"/></svg>MP4 hasta 4K</span>
+    <span><svg class="i"><use href="#music"/></svg>MP3 320 kbps</span>
+    <span><svg class="i"><use href="#bolt"/></svg>Descargas en paralelo</span>
+    <span><svg class="i"><use href="#shield"/></svg>100% local</span>
+  </div>
+</div>
+
+<section id="funciones">
+  <div class="container">
+    <div class="sec-head reveal"><span class="tag">Funciones</span><h2>Todo lo que necesitas, nada que estorbe</h2><p>Una app sencilla por fuera y potente por dentro.</p></div>
+    <div class="features">
+      <div class="feature big reveal">
+        <div><div class="ic"><svg><use href="#film"/></svg></div><h3>Todas las calidades del video</h3><p>La app lee las resoluciones que de verdad tiene cada video y te muestra el tamaño aproximado de cada una antes de descargar.</p></div>
+        <div class="quals"><span class="hot">4K 60</span><span class="hot">2K 60</span><span>1080p60</span><span>720p</span><span>480p</span><span>360p</span><span>240p</span><span>144p</span><span class="hot">MP3 320</span><span>256</span><span>192</span><span>128</span></div>
+      </div>
+      <div class="feature reveal" style="--c:#c084fc"><div class="ic"><svg><use href="#music"/></svg></div><h3>MP3 con portada</h3><p>Convierte a MP3 e incrusta la miniatura y los datos del video en el archivo.</p></div>
+      <div class="feature reveal" style="--c:#f59e0b"><div class="ic"><svg><use href="#bolt"/></svg></div><h3>Cola de descargas</h3><p>Añade varios videos a la vez y sigue el progreso, la velocidad y el tiempo restante de cada uno.</p></div>
+      <div class="feature reveal" style="--c:#38bdf8"><div class="ic"><svg><use href="#folder"/></svg></div><h3>Elige la carpeta</h3><p>Guarda tus descargas donde quieras con el selector de carpetas de tu sistema.</p></div>
+      <div class="feature reveal" style="--c:#22c55e"><div class="ic"><svg><use href="#clock"/></svg></div><h3>Historial</h3><p>Busca, filtra y vuelve a abrir todo lo que has descargado con un clic.</p></div>
+      <div class="feature reveal" style="--c:#8b5cf6"><div class="ic"><svg><use href="#moon"/></svg></div><h3>Tema claro y oscuro</h3><p>Se adapta a tu sistema o elige el que prefieras. Con animaciones suaves.</p></div>
+      <div class="feature reveal" style="--c:#ff3b5c"><div class="ic"><svg><use href="#shield"/></svg></div><h3>Privada y sin anuncios</h3><p>Corre en tu PC. No hay servidores intermedios, cuentas ni rastreo.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="container gallery">
+    <div class="window reveal"><div class="bar"><i></i><i></i><i></i><span>Historial</span></div><img src="img/app-historial.png" alt="Historial de descargas en tema claro" width="800" height="470" loading="lazy"></div>
+    <div class="txt reveal">
+      <h3>Diseñada para que no tengas que pensar</h3>
+      <p>Pega el enlace (se busca solo), elige la calidad y sigue con lo tuyo. Te avisa cuando termina.</p>
+      <ul class="checks">
+        <li><svg class="i"><use href="#check"/></svg>Detecta el enlace al pegarlo</li>
+        <li><svg class="i"><use href="#check"/></svg>Prefiere H.264 + AAC para que el video se reproduzca en cualquier lado</li>
+        <li><svg class="i"><use href="#check"/></svg>Cancela o reintenta descargas en cualquier momento</li>
+        <li><svg class="i"><use href="#check"/></svg>Recuerda tus calidades y carpeta favoritas</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="instalar">
+  <div class="container">
+    <div class="sec-head reveal"><span class="tag">Instalar</span><h2>Listo en 3 pasos</h2><p>Sin instaladores complicados. La primera vez se configura sola.</p></div>
+    <div class="steps">
+      <div class="step reveal"><h3>Instala Python</h3><p>Descárgalo de <a href="https://www.python.org/downloads/" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700">python.org</a> y marca <code>Add python.exe to PATH</code> al instalar.</p></div>
+      <div class="step reveal"><h3>Descarga la app</h3><p>Baja el <a href="https://github.com/brandonyt1211/AppYoutube/archive/refs/heads/main.zip" style="color:var(--accent);font-weight:700">ZIP</a> y descomprímelo en la carpeta que quieras.</p></div>
+      <div class="step reveal"><h3>Abre <code>Iniciar.bat</code></h3><p>Instala lo necesario (yt-dlp, ffmpeg, Deno) y abre la app en tu navegador.</p></div>
+    </div>
+    <p class="req reveal">¿Mac o Linux? Ejecuta <code style="font-family:ui-monospace,Consolas,monospace">pip install -r requirements.txt &amp;&amp; python app.py</code> · <a href="https://github.com/brandonyt1211/AppYoutube#readme" target="_blank" rel="noopener">Ver guía completa →</a></p>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:20px">
+  <div class="container">
+    <div class="sec-head reveal"><span class="tag">Preguntas</span><h2>Preguntas frecuentes</h2></div>
+    <div class="faq">
+      <details class="reveal"><summary>¿Es gratis?</summary><p>Sí, totalmente gratis y de código abierto bajo licencia MIT.</p></details>
+      <details class="reveal"><summary>¿Dónde se guardan los archivos?</summary><p>Por defecto en <code>Descargas/YT Descargador</code>. Puedes cambiar la carpeta en la pestaña Ajustes.</p></details>
+      <details class="reveal"><summary>Un video dejó de descargarse, ¿qué hago?</summary><p>YouTube cambia seguido. <code>Iniciar.bat</code> actualiza yt-dlp en cada arranque, así que cerrar y volver a abrir la app suele arreglarlo.</p></details>
+      <details class="reveal"><summary>¿Por qué un video en 4K pesa tanto?</summary><p>En 2K y 4K YouTube solo ofrece VP9/AV1 a bitrates altos. La app muestra el tamaño estimado antes de descargar para que elijas.</p></details>
+      <details class="reveal"><summary>¿Es legal?</summary><p>Úsala solo con videos propios, de dominio público, con licencia que lo permita o con permiso del autor. Respeta los términos de YouTube y los derechos de autor.</p></details>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:20px">
+  <div class="container">
+    <div class="final reveal">
+      <h2>¿Listo para descargar?</h2>
+      <p>Gratis, rápido y sin anuncios. Para siempre.</p>
+      <a class="btn" href="https://github.com/brandonyt1211/AppYoutube/archive/refs/heads/main.zip"><svg class="i"><use href="#down"/></svg>Descargar YT Descargador</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <span>© 2026 YT Descargador · Licencia MIT</span>
+    <span>Hecho con <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noopener" style="color:var(--accent)">yt-dlp</a> y ffmpeg · No afiliado a YouTube ni a Google</span>
+  </div>
+</footer>
+
+<script>
+// nav con borde al hacer scroll
+const nav = document.getElementById("nav");
+addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 10), { passive: true });
+
+// la ventana se endereza al hacer scroll
+const w = document.getElementById("win1");
+const flatten = () => w.classList.toggle("flat", scrollY > 60);
+addEventListener("scroll", flatten, { passive: true }); setTimeout(() => scrollY < 60 && w.classList.add("flat"), 1400);
+
+// aparecer al hacer scroll
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = (i % 3) * 80 + "ms"; io.observe(el); });
+
+// brillo que sigue al cursor en las tarjetas
+document.querySelectorAll(".feature").forEach(f => f.addEventListener("pointermove", e => {
+  const r = f.getBoundingClientRect(); f.style.setProperty("--mx", e.clientX - r.left + "px"); f.style.setProperty("--my", e.clientY - r.top + "px");
+}));
+
+// efecto de escritura
+const urls = ["https://youtu.be/jNQXAC9IVRw", "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "https://youtube.com/shorts/…"];
+const el = document.getElementById("typed"); let ui = 0, ci = 0, del = false;
+(function tick() {
+  const u = urls[ui]; el.textContent = u.slice(0, ci);
+  if (!del && ci < u.length) ci++; else if (!del) { del = true; return setTimeout(tick, 1600); }
+  else if (ci > 0) ci--; else { del = false; ui = (ui + 1) % urls.length; }
+  setTimeout(tick, del ? 25 : 55);
+})();
+</script>
+</body>
+</html>

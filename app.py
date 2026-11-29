@@ -1,0 +1,422 @@
+"""YT Descargador - app local para descargar videos de YouTube en MP4 o MP3."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import uuid
+import webbrowser
+from pathlib import Path
+
+from flask import Flask, jsonify, render_template, request
+import yt_dlp
+
+BASE_DIR = Path(__file__).resolve().parent
+BIN_DIR = BASE_DIR / "bin"
+DATA_DIR = BASE_DIR / "data"
+CONFIG_FILE = DATA_DIR / "config.json"
+HISTORY_FILE = DATA_DIR / "history.json"
+PORT = 5123
+
+DEFAULT_CONFIG = {
+    "download_dir": str(Path.home() / "Downloads" / "YT Descargador"),
+    "default_type": "mp4",       # mp4 | mp3
+    "default_video": "best",     # best | 2160 | 1440 | 1080 | 720 | 480 | 360
+    "default_audio": "320",      # 320 | 256 | 192 | 128
+    "embed_thumbnail": True,
+    "theme": "system",           # system | dark | light
+    "notify": True,
+}
+
+app = Flask(__name__)
+app.config["TEMPLATES_AUTO_RELOAD"] = True
+jobs = {}            # id -> estado de la descarga
+lock = threading.Lock()
+
+
+# ---------------------------------------------------------------- persistencia
+def load_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(path, data):
+    DATA_DIR.mkdir(exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def get_config():
+    return {**DEFAULT_CONFIG, **load_json(CONFIG_FILE, {})}
+
+
+def get_history():
+    return load_json(HISTORY_FILE, [])
+
+
+# ---------------------------------------------------------------- ffmpeg / yt-dlp
+def ensure_ffmpeg():
+    """Usa ffmpeg de ./bin, el del sistema, o copia el que trae imageio-ffmpeg."""
+    exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+    if (BIN_DIR / exe).exists():
+        return str(BIN_DIR)
+    if shutil.which("ffmpeg"):
+        return None
+    import imageio_ffmpeg
+    BIN_DIR.mkdir(exist_ok=True)
+    shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(), BIN_DIR / exe)
+    return str(BIN_DIR)
+
+
+FFMPEG_LOCATION = ensure_ffmpeg()
+# Deno instalado por pip vive junto a python.exe del entorno virtual; lo hacemos visible.
+os.environ["PATH"] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
+
+
+def base_opts():
+    opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        # YouTube necesita un motor JavaScript; se usa Deno o Node si están instalados.
+        "js_runtimes": {"deno": {}, "node": {}},
+    }
+    if FFMPEG_LOCATION:
+        opts["ffmpeg_location"] = FFMPEG_LOCATION
+    return opts
+
+
+def fmt_size(n):
+    if not n:
+        return None
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024:
+            return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n:.1f} TB"
+
+
+def clean_error(e):
+    msg = str(e).replace("ERROR: ", "")
+    if "Unsupported URL" in msg or "is not a valid URL" in msg:
+        return "La URL no es válida o no es de un video compatible."
+    if "Private video" in msg:
+        return "Este video es privado."
+    if "Video unavailable" in msg:
+        return "El video no está disponible."
+    if "Sign in to confirm" in msg:
+        return "YouTube pide iniciar sesión para este video (restricción de edad o anti-bots)."
+    if "Cancelado" in msg:
+        return "Descarga cancelada."
+    return msg[:300]
+
+
+def open_path(path, reveal=False):
+    if not path or not os.path.exists(path):
+        return False
+    if sys.platform == "win32":
+        if reveal:
+            subprocess.Popen(["explorer", f"/select,{os.path.normpath(path)}"])
+        else:
+            os.startfile(path)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", path] if reveal else ["open", path])
+    else:
+        subprocess.Popen(["xdg-open", os.path.dirname(path) if reveal else path])
+    return True
+
+
+# ---------------------------------------------------------------- rutas
+@app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/api/config", methods=["GET", "POST"])
+def config():
+    if request.method == "POST":
+        cfg = get_config()
+        for k, v in (request.json or {}).items():
+            if k in DEFAULT_CONFIG and type(v) is type(DEFAULT_CONFIG[k]):
+                cfg[k] = v
+        save_json(CONFIG_FILE, cfg)
+    return jsonify(get_config())
+
+
+@app.post("/api/choose-folder")
+def choose_folder():
+    """Abre el diálogo nativo de selección de carpeta (en un proceso aparte para no bloquear Flask)."""
+    current = get_config()["download_dir"]
+    script = (
+        "import sys, tkinter as tk; from tkinter import filedialog;"
+        "r = tk.Tk(); r.withdraw(); r.attributes('-topmost', True);"
+        "p = filedialog.askdirectory(initialdir=sys.argv[1], title='Elige la carpeta de descargas');"
+        "print(p or '', end='')"
+    )
+    try:
+        out = subprocess.run([sys.executable, "-c", script, current], capture_output=True,
+                             text=True, encoding="utf-8", timeout=600).stdout.strip()
+    except subprocess.TimeoutExpired:
+        out = ""
+    if not out:
+        return jsonify(cancelled=True, **get_config())
+    cfg = get_config()
+    cfg["download_dir"] = str(Path(out))
+    save_json(CONFIG_FILE, cfg)
+    return jsonify(cfg)
+
+
+@app.post("/api/info")
+def info():
+    url = (request.json or {}).get("url", "").strip()
+    if not url:
+        return jsonify(error="Pega una URL de YouTube."), 400
+    try:
+        with yt_dlp.YoutubeDL(base_opts()) as ydl:
+            data = ydl.extract_info(url, download=False)
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=clean_error(e)), 400
+
+    formats = data.get("formats") or []
+    audios = [f for f in formats if f.get("vcodec") == "none" and f.get("acodec") not in (None, "none")]
+    best_audio = max(audios, key=lambda f: f.get("abr") or 0, default=None) or {}
+    audio_size = best_audio.get("filesize") or best_audio.get("filesize_approx") or 0
+    duration = data.get("duration") or 0
+
+    # Una opción por resolución. El tamaño se estima con el formato que se descargará:
+    # H.264 si existe; si no, el de mayor bitrate (sin contar HLS, que no informa tamaño).
+    by_height = {}
+    for f in formats:
+        h = f.get("height")
+        if not h or f.get("vcodec") in (None, "none"):
+            continue
+        is_hls = "m3u8" in (f.get("protocol") or "")
+        score = (not is_hls, (f.get("vcodec") or "").startswith("avc1"), f.get("fps") or 0, f.get("tbr") or 0)
+        cur = by_height.get(h)
+        if not cur or score > cur["_score"]:
+            size = f.get("filesize") or f.get("filesize_approx")
+            if not size and f.get("tbr") and duration:
+                size = f["tbr"] * 1000 / 8 * duration
+            size = (size or 0) + (audio_size if f.get("acodec") in (None, "none") else 0)
+            by_height[h] = {"fps": f.get("fps"), "size": size, "_score": score}
+
+    video_options = []
+    for h in sorted(by_height, reverse=True):
+        o = by_height[h]
+        fps = int(o["fps"]) if o["fps"] else None
+        tag = "4K" if h >= 2160 else "2K" if h >= 1440 else "Full HD" if h >= 1080 else "HD" if h >= 720 else ""
+        video_options.append({
+            "value": str(h), "label": f"{h}p", "fps": fps if fps and fps > 30 else None,
+            "tag": tag, "size": fmt_size(o["size"]),
+        })
+
+    audio_options = []
+    for kbps, tag in ((320, "Máxima"), (256, "Alta"), (192, "Buena"), (128, "Ligera")):
+        est = fmt_size(duration * kbps * 1000 / 8) if duration else None
+        audio_options.append({"value": str(kbps), "label": f"{kbps} kbps", "tag": tag, "size": est})
+
+    return jsonify(
+        title=data.get("title"),
+        channel=data.get("uploader") or data.get("channel"),
+        thumbnail=data.get("thumbnail"),
+        duration=duration,
+        views=data.get("view_count"),
+        url=data.get("webpage_url") or url,
+        video=video_options,
+        audio=audio_options,
+    )
+
+
+class Cancelled(Exception):
+    pass
+
+
+def run_download(job_id):
+    job = jobs[job_id]
+    cfg = get_config()
+    out_dir = Path(cfg["download_dir"])
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    def hook(d):
+        if job.get("cancel"):
+            raise Cancelled("Cancelado")
+        if d["status"] == "downloading":
+            total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+            done = d.get("downloaded_bytes") or 0
+            speed = fmt_size(d.get("speed"))
+            # Video y audio se bajan por separado: se reparte la barra en dos tramos.
+            part = job.setdefault("_part", 0)
+            pct = done / total * 100 if total else 0
+            if job["type"] == "mp4" and job.get("_parts", 1) == 2:
+                pct = (part * 100 + pct) / 2
+            job.update(status="downloading", percent=round(max(pct, job.get("percent", 0)), 1),
+                       speed=speed and speed + "/s", eta=d.get("eta"))
+        elif d["status"] == "finished":
+            job["_part"] = job.get("_part", 0) + 1
+
+    def pp_hook(d):
+        if d["status"] == "started":
+            job.update(status="processing", speed=None, eta=None)
+        fp = d.get("info_dict", {}).get("filepath")
+        if d["status"] == "finished" and fp:
+            job["file"] = fp
+
+    opts = base_opts()
+    opts.update(
+        outtmpl=str(out_dir / "%(title)s [%(id)s].%(ext)s"),
+        progress_hooks=[hook],
+        postprocessor_hooks=[pp_hook],
+        windowsfilenames=True,
+        overwrites=True,
+    )
+    if job["type"] == "mp3":
+        pps = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": job["quality"]},
+               {"key": "FFmpegMetadata"}]
+        if cfg["embed_thumbnail"]:
+            opts["writethumbnail"] = True
+            pps.append({"key": "EmbedThumbnail"})
+        opts.update(format="bestaudio/best", postprocessors=pps)
+    else:
+        h = int(job["quality"])
+        # Prioriza H.264 + AAC (máxima compatibilidad); si no existe en esa altura, usa VP9/AV1.
+        opts.update(
+            format=(
+                f"bv*[height={h}][vcodec^=avc1]+ba[ext=m4a]/"
+                f"bv*[height={h}]+ba[ext=m4a]/bv*[height={h}]+ba/"
+                f"b[height={h}]/bv*[height<={h}]+ba/b[height<={h}]/b"
+            ),
+            merge_output_format="mp4",
+            postprocessors=[{"key": "FFmpegMetadata"}],
+        )
+        if cfg["embed_thumbnail"]:
+            opts["writethumbnail"] = True
+            opts["postprocessors"].append({"key": "EmbedThumbnail"})
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(job["url"], download=False)
+            job["_vid"] = info.get("id")
+            job["title"] = info.get("title") or job["title"]
+            job["thumbnail"] = info.get("thumbnail") or job["thumbnail"]
+            job["_parts"] = len(info.get("requested_formats") or [None])
+            ydl.process_ie_result(info, download=True)
+            if not job.get("file"):
+                job["file"] = ydl.prepare_filename(info)
+        f = job.get("file")
+        size = os.path.getsize(f) if f and os.path.exists(f) else 0
+        job.update(status="done", percent=100, name=Path(f).name if f else "", size=fmt_size(size))
+        entry = {
+            "id": job_id, "title": job["title"], "thumbnail": job["thumbnail"], "url": job["url"],
+            "type": job["type"], "quality": job["label"], "file": f, "name": job["name"],
+            "size": job["size"], "date": time.time(),
+        }
+        with lock:
+            hist = get_history()
+            hist.insert(0, entry)
+            save_json(HISTORY_FILE, hist[:500])
+    except Cancelled:
+        job.update(status="cancelled", error="Descarga cancelada.")
+        # Borra los archivos a medias que deja yt-dlp.
+        vid = job.get("_vid")
+        if vid:
+            for p in out_dir.glob(f"*[[]{vid}[]]*"):
+                if p.suffix in (".part", ".ytdl") or ".part-Frag" in p.name or p.suffix in (".webp", ".jpg"):
+                    p.unlink(missing_ok=True)
+    except Exception as e:  # noqa: BLE001
+        job.update(status="cancelled" if job.get("cancel") else "error", error=clean_error(e))
+
+
+@app.post("/api/download")
+def download():
+    body = request.json or {}
+    kind, quality = body.get("type"), str(body.get("quality", ""))
+    if kind not in ("mp3", "mp4") or not body.get("url") or not quality.isdigit():
+        return jsonify(error="Parámetros inválidos."), 400
+    job_id = uuid.uuid4().hex[:10]
+    jobs[job_id] = {
+        "id": job_id, "status": "starting", "percent": 0, "url": body["url"], "type": kind,
+        "quality": quality, "label": body.get("label") or quality,
+        "title": body.get("title") or "Video", "thumbnail": body.get("thumbnail"),
+        "created": time.time(),
+    }
+    threading.Thread(target=run_download, args=(job_id,), daemon=True).start()
+    return jsonify(id=job_id)
+
+
+def public(job):
+    return {k: v for k, v in job.items() if not k.startswith("_") and k not in ("file", "cancel")}
+
+
+@app.get("/api/jobs")
+def list_jobs():
+    return jsonify(sorted((public(j) for j in jobs.values()), key=lambda j: -j["created"]))
+
+
+@app.post("/api/jobs/<job_id>/cancel")
+def cancel_job(job_id):
+    if job_id in jobs:
+        jobs[job_id]["cancel"] = True
+    return jsonify(ok=True)
+
+
+@app.post("/api/jobs/clear")
+def clear_jobs():
+    for k in [k for k, j in jobs.items() if j["status"] in ("done", "error", "cancelled")]:
+        jobs.pop(k)
+    return jsonify(ok=True)
+
+
+@app.get("/api/history")
+def history():
+    hist = get_history()
+    for h in hist:
+        h["exists"] = bool(h.get("file")) and os.path.exists(h["file"])
+    return jsonify(hist)
+
+
+@app.delete("/api/history/<hid>")
+def delete_history(hid):
+    with lock:
+        save_json(HISTORY_FILE, [h for h in get_history() if h["id"] != hid])
+    return jsonify(ok=True)
+
+
+@app.delete("/api/history")
+def clear_history():
+    with lock:
+        save_json(HISTORY_FILE, [])
+    return jsonify(ok=True)
+
+
+def find_file(item_id):
+    if item_id in jobs:
+        return jobs[item_id].get("file")
+    return next((h.get("file") for h in get_history() if h["id"] == item_id), None)
+
+
+@app.post("/api/open/<item_id>")
+def open_item(item_id):
+    return jsonify(ok=open_path(find_file(item_id)))
+
+
+@app.post("/api/reveal/<item_id>")
+def reveal_item(item_id):
+    return jsonify(ok=open_path(find_file(item_id), reveal=True))
+
+
+@app.post("/api/open-folder")
+def open_folder():
+    d = get_config()["download_dir"]
+    Path(d).mkdir(parents=True, exist_ok=True)
+    return jsonify(ok=open_path(d))
+
+
+if __name__ == "__main__":
+    if "--no-browser" not in sys.argv:
+        threading.Timer(1.2, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
+    print(f"YT Descargador corriendo en http://127.0.0.1:{PORT}  (Ctrl+C para cerrar)")
+    app.run(host="127.0.0.1", port=PORT, debug=False, threaded=True)
