@@ -1,0 +1,58 @@
+name: Compilar y publicar
+
+# Lánzalo a mano desde la pestaña Actions → "Compilar y publicar" → Run workflow.
+# Compila el .exe con la última versión de yt-dlp y publica una release nueva
+# (los enlaces "releases/latest/download/..." apuntan siempre a la más reciente).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Compilar .exe, portable e instalador
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Comprobar que el .exe arranca
+        shell: pwsh
+        run: |
+          Start-Process "dist\YT Descargador\YT Descargador.exe" -ArgumentList "--no-browser"
+          Start-Sleep 10
+          $v = Invoke-RestMethod http://127.0.0.1:5123/api/version
+          Write-Host "OK: $($v.app) $($v.version) (yt-dlp $($v.yt_dlp))"
+          "YTDLP=$($v.yt_dlp)" >> $env:GITHUB_ENV
+          "TAG=v$($v.version)-build$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
+          Stop-Process -Name "YT Descargador" -Force
+
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: YT Descargador ${{ env.TAG }}
+          make_latest: true
+          files: |
+            release/YT-Descargador-setup.exe
+            release/YT-Descargador-portable.zip
+          body: |
+            Compilado con yt-dlp ${{ env.YTDLP }}.
+
+            ## Descargar
+            - **YT-Descargador-setup.exe**: instalador (eliges la carpeta, crea accesos directos). Recomendado.
+            - **YT-Descargador-portable.zip**: descomprime y abre `YT Descargador.exe`.
+
+            No necesitas Python: ffmpeg y Deno van incluidos. La app queda en la bandeja del sistema (junto al reloj); desde ahí puedes abrirla o salir.
+
+            > Windows SmartScreen puede avisar porque el programa no está firmado: pulsa **Más información → Ejecutar de todas formas**.

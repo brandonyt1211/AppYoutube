@@ -69,11 +69,14 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 Genera `dist\YT Descargador\` y `release\YT-Descargador-portable.zip` con PyInstaller, más `release\YT-Descargador-setup.exe` si tienes [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 
-Para publicar una versión nueva (sube el número en `VERSION` de `app.py`):
+Para publicar una versión nueva tienes dos opciones:
 
-```powershell
-gh release create v1.2.0 release\YT-Descargador-setup.exe release\YT-Descargador-portable.zip --title "YT Descargador 1.2.0"
-```
+- **En la nube:** pestaña **Actions → Compilar y publicar → Run workflow** ([release.yml](.github/workflows/release.yml)). Compila con el yt-dlp más reciente y crea la release.
+- **Desde tu PC:** sube el número en `VERSION` de `app.py`, ejecuta `build.ps1` y luego:
+
+  ```powershell
+  gh release create v1.2.0 release\YT-Descargador-setup.exe release\YT-Descargador-portable.zip --title "YT Descargador 1.2.0"
+  ```
 
 ## ⚖️ Aviso legal
 
